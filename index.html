@@ -134,7 +134,7 @@ function renderSetup(){const m=SEL.mode,sp=m==='coop'||m==='pvp'||m==='zcoop',st
  else h+='<h3>CAMPANHA NOVA: México → Infiltração → Última Vigília (3 atos)</h3>';
  for(let i=0;i<(sp?2:1);i++)[['w','PRIMÁRIA'],['s','SECUNDÁRIA']].forEach(a=>{h+=`<h3>ARMA ${a[1]} DO P${i+1}</h3><div class="opt">`+Object.keys(WP).map(k=>`<button class="${SEL[a[0]][i]===k?'on':''}" onclick="SEL.${a[0]}[${i}]='${k}';renderSetup()">${WP[k].n}</button>`).join('')+`</div><div class="wd">${WP[SEL[a[0]][i]].t}</div>`});
  h+='<div class="bg" style="margin:16px auto 0"><button onclick="startGame(SEL.mode)">▶ COMEÇAR</button><button onclick="location.reload()" style="background:#333;border-color:#777">Voltar</button></div>';
- if(m==='pvp')h+='<div class="bg" style="margin:8px auto"><button onclick="startGame(\'pvpbr\')">▶ BR NA ILHA · SALTO DE HELICÓPTERO</button></div>';
+ if(m==='pvp')h+='<div class="bg" style="margin:8px auto"><button onclick="startGame(\'pvpbr\')">▶ BR · SALTO DE HELICÓPTERO</button></div>';
  if(m==='zsolo'||m==='zcoop')h+='<div class="bg" style="margin:8px auto"><button onclick="startGame(SEL.mode===\'zcoop\'?\'zbrcoop\':\'zbr\')">▶ BR ZUMBI · QUEDA E SAQUE</button></div>';
  $('setup').style.display='block';$('setup').innerHTML=h}
 const M={mode:'',split:false,over:false,mapOpen:false,mission:0,wave:0,t:0,brk:0,storyRun:0,storyAct:0,storyStep:0,storyItems:[],storyDisguise:0};
@@ -163,7 +163,7 @@ function syncAirWind(){const on=players.some(p=>p.airState==='fall'||p.airState=
 function airDropTick(dt){const d=M.airDrop;if(d){d.time+=dt;const u=Math.min(1,d.time/d.duration),e=u*u*(3-2*u);d.g.position.set(d.x0+(d.x1-d.x0)*e,41+Math.sin(u*Math.PI)*2,d.z0+(d.z1-d.z0)*e);d.g.rotation.y=-Math.PI/2;d.rotor.rotation.y+=dt*42;
   players.forEach((p,i)=>{if(p.airState==='ride'){p.pos.x=d.g.position.x+(i?2.1:-2.1);p.pos.z=d.g.position.z;p.y=d.g.position.y-4}});
   if(players.length&&players.every(p=>p.airState!=='ride')){d.departure=(d.departure||0)+dt;if(d.departure>4){scene.remove(d.g);M.airDrop=null;stopExtractionHelicopter()}}}
- if(isBRMode(M.mode)&&!M.brDropDone&&players.length&&players.every(p=>!p.airState)){M.brDropDone=1;$('mt').textContent=isZombieBR(M.mode)?'BR ZUMBI · SAQUEIE E SOBREVIVA':'BR NA ILHA · ÚLTIMO JOGADOR VIVO';$('mp').textContent='Explore a ilha: aproxime-se das caixas e pressione F / Y para pegar uma arma'}}
+ if(isBRMode(M.mode)&&!M.brDropDone&&players.length&&players.every(p=>!p.airState)){M.brDropDone=1;$('mt').textContent=isZombieBR(M.mode)?'BR ZUMBI · SAQUEIE E SOBREVIVA':'BR · ÚLTIMO JOGADOR VIVO';$('mp').textContent='Explore o mapa: aproxime-se das caixas e pressione F / Y para pegar uma arma'}}
 
 // ================= ÁUDIO =================
 const SFX={ctx:null,b:{},ld:{},au:{},loops:{},active:new Set(),
@@ -451,7 +451,7 @@ function launchGame(mode){
  LID++;M.paused=false;M.mapOpen=false;$('tacticalMap').style.display='none';M.mode=mode;M.brBoxes=[];const versus=mode==='pvp'||mode==='pvpbr';M.split=mode==='coop'||versus||mode==='zcoop'||mode==='zbrcoop';SFX.init();
  $('cin').style.display='none';$('menu').style.display='none';$('hud').style.display='block';$('mobileSettingsBtn').style.display=matchMedia('(pointer:coarse)').matches?'block':'none';$('rec').style.display='block';if(M.split)$('sl').style.display='block';
  scene=new THREE.Scene();renderer=new THREE.WebGLRenderer({antialias:SET.q>0});renderer.setPixelRatio(1);renderer.shadowMap.enabled=!!SET.sh;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.prepend(renderer.domElement);
- buildMap(isBRMode(mode)?'mexico':((mode==='solo'||mode==='coop')&&M.storyRun?'mexico':(mode==='solo'||mode==='coop'?'base':SEL.map)));setSceneAudio();if(M.mode[0]==='z')zNight();
+ buildMap(isBRMode(mode)?(MAPS[SEL.map]?SEL.map:'mexico'):((mode==='solo'||mode==='coop')&&M.storyRun?'mexico':(mode==='solo'||mode==='coop'?'base':SEL.map)));setSceneAudio();if(M.mode[0]==='z')zNight();
  players.push(mkPlayer(1,0,M.B-8,0,'#22c55e'));
  if(M.split)players.push(mkPlayer(2,versus?0:5,versus?-(M.B-8):M.B-8,versus?Math.PI:0,'#3b82f6'));
  if(isBRMode(mode)){players.forEach(p=>{p.brEmpty=1;p.slots=[{k:null,ammo:0,res:0},{k:null,ammo:0,res:0}];p.ammo=0;p.res=0;p.gun.visible=false});picks.forEach(k=>{k.on=0;k.m.visible=false});spawnBRBoxes()}players.forEach(buildHud);applyGfx();if(isBRMode(mode))startAirDrop();
