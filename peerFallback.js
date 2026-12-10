@@ -7,9 +7,9 @@
     'use strict';
 
     const BROKERS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
-    const TOPIC = 'cobravai/v2/';
+    const TOPIC = 'oc0fim/rtc/v1/';
     const RTC = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] };
-    const roomOf = id => { const m = /^cobrafuma-([A-Z]{4})$/.exec(String(id || '')); return m ? m[1] : null; };
+    const roomOf = id => { const m = /^(?:oc0fimdos|cobrafuma)-([A-Z]{4})$/.exec(String(id || '')); return m ? m[1] : null; };
     const warn = (...a) => { try { console.warn('[online]', ...a); } catch (e) { } };
 
     function Conn(peer, remote, dc) {

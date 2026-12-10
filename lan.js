@@ -75,7 +75,7 @@
         const t = e && e.type ? e.type : 'network';
         if (t === 'peer-unavailable') return 'SALA NÃO ENCONTRADA. CONFIRA O CÓDIGO.';
         if (t === 'unavailable-id') return 'CÓDIGO JÁ EM USO. TENTE NOVAMENTE.';
-        if (t === 'network' || t === 'server-error') return 'SEM CONEXÃO COM O SERVIDOR DE SALAS. VERIFIQUE A INTERNET OU O SERVIDOR LOCAL.';
+        if (t === 'network' || t === 'server-error') return 'NÃO FOI POSSÍVEL ABRIR A CONEXÃO PÚBLICA. TENTE NOVAMENTE COM A INTERNET ATIVA.';
         if (t === 'browser-incompatible') return 'NAVEGADOR SEM SUPORTE A WEBRTC.';
         return 'ERRO DE REDE (' + t + ').';
     }
