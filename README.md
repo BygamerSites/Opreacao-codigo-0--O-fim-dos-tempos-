@@ -14,19 +14,20 @@ Abra `index.html` em um navegador moderno. O Three.js r128 está incluído local
 - **Celular/tablet:** controles na tela; analógico virtual, arraste na área livre para mirar e botões para atirar, pular, recarregar, trocar arma, abrir caixas, curar e correr. Um único botão **Opções** abre controles, áudio e ajustes gerais; cada botão pode ter tamanho próprio, e também é possível ajustar transparência, sensibilidade, posição e layout destro/canhoto, inverter independentemente os eixos X/Y do movimento e da câmera e ativar tela cheia. As preferências ficam salvas no aparelho. O modo de edição deixa os controles visíveis com uma barra para concluir. O HUD compacto fica no rodapé, com uma barra de vida por jogador e um indicador único do estado do colete/capacete; as mensagens de interação no centro foram reduzidas. A orientação horizontal é solicitada quando o navegador permite.
 - **Mapa tático:** M abre/fecha o mapa completo e mostra a missão atual na História Solo e nos modos Zumbi; os objetivos aparecem em amarelo no mapa. Nos outros modos, M continua alternando a música.
 
-## Modo LAN com internet local
+## Online público
 
-O menu inicial ganhou o botão **6. Modo LAN com internet local**, pensado para partidas competitivas na mesma rede (casa, lan house, escritório) sem depender de conta ou servidor de jogo.
+O menu **Online público** usa descoberta por MQTT e conexão P2P por WebRTC/PeerJS. O botão **Jogar agora** procura uma sala pública disponível e, se não encontrar uma em poucos segundos, cria uma sala hospedada pelo próprio jogador. Não é necessário compartilhar código; o identificador interno só é usado pela sinalização. A sala aceita até 10 jogadores e o host pode iniciar com qualquer quantidade, inclusive sozinho.
 
-- **Criar sala:** escolha um nome, selecione o mapa da partida e clique em *Criar sala*. O jogo gera um **código de 4 letras** (ex.: `KQZT`). Compartilhe esse código com quem vai jogar.
-- **Entrar:** digite o código de 4 letras e clique em *Entrar*. A sala aceita **até 10 jogadores**; a partir disso novas tentativas recebem *Sala cheia (10/10)*.
-- **Sala de espera:** mostra o código, o mapa escolhido, a lista de jogadores numerados de 1 a 10, o ping de cada um e a mensagem **“AGUARDANDO INICIALIZAÇÃO DE JOGO”**. Só o host vê o botão **▶ Iniciar partida**; ninguém entra no mapa antes disso.
-- **Partida:** é o modo **Contra BR** (battle royale) com gás que fecha aos poucos, caixas de suprimentos, placar no **Tab**, feed de abates e respawn apenas reiniciando a sala. O host é a autoridade: vida, dano, abates, gás e caixas são validados por ele, então todo jogador pode causar e receber dano.
-- **Fim de partida:** mostra o vencedor, o placar completo e o botão **↻ Voltar à sala**, que devolve todos para a sala de espera sem recarregar a página (a tela inicial não reaparece). O botão *Sair da sala* também volta ao menu limpo, sem reload.
+Na sala de espera, o host escolhe o mapa e o modo. Cada jogador escolhe seu loadout; no modo de bomba também escolhe **Terrorista** ou **Anti-bomba**. Os modos online são:
 
-Toda a comunicação é P2P por WebRTC (PeerJS). Por padrão o jogo usa o servidor público de sinalização do PeerJS para combinar a conexão; depois disso os pacotes da partida vão direto de máquina para máquina. Em uma rede fechada, sem acesso à internet, abra **Servidor de sinalização** na tela do modo LAN e informe o host e a porta de um servidor PeerJS na própria rede (por exemplo `npx peer --port 9000 --path /`), marcando *HTTPS/WSS* apenas se ele estiver atrás de TLS. O campo fica salvo no navegador.
+- **BR:** queda individual do helicóptero, caixas, gás e último jogador vivo. Cada jogador salta somente quando pressionar Espaço/A ou o botão de salto.
+- **Mata-mata:** partida de 5 minutos, começa no chão e vence quem tiver mais eliminações.
+- **Plantar bomba:** três pontos para vencer; os pontos A e B são fixos em cada mapa e o host valida a distância antes de aceitar o plantio.
+- **Zumbi:** partida online com ondas locais de zumbis, saque e cooperação entre os jogadores.
 
-Para testar localmente, sirva a pasta com um servidor HTTP (`python3 -m http.server`) e abra `index.html` — o WebRTC exige `http://localhost` ou HTTPS.
+A rota MQTT/WebRTC é uma alternativa ao PeerJS para redes que não conseguem abrir a sinalização padrão. O host continua validando vida, dano, eliminações, transições e objetivos compartilhados.
+
+Para testar localmente, sirva a pasta com `python3 -m http.server` e abra `index.html`; WebRTC exige `http://localhost` ou HTTPS.
 
 ## Campanha — três atos
 

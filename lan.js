@@ -11,6 +11,9 @@
     const PREFIX = 'oc0fimdos-';
     const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
     const PC = ['#22c55e', '#38bdf8', '#f59e0b', '#ec4899', '#a855f7', '#14b8a6', '#f43f5e', '#eab308', '#06b6d4', '#f97316'];
+    const PUBLIC_TOPIC = 'oc0fim/public/v1';
+    const MODES = { br: 'BR · salto individual', ffa: 'MATA-MATA · 5 MIN', bomb: 'PLANTAR BOMBA · 3 ROUNDS', zombie: 'ZUMBI ONLINE' };
+    let publicMqtt = null, publicTimer = 0, publicBeat = 0;
 
     const NET = window.NET = {
         on: false,          // conectado a uma sala
@@ -24,7 +27,7 @@
         seed: 0, map: 'mexico',
         started: false, over: false, menu: false,
         lastSend: 0, lastRelay: 0, lastGas: 0, gasT: 0, hpMe: 100,
-        gas: null, ping: 0, busy: false
+        gas: null, ping: 0, busy: false, mode: 'br', loadouts: {}, teams: {}, elapsed: 0, round: 1, scores: { a: 0, b: 0 }, bomb: null
     };
 
     /* ---------------- utilidades ---------------- */
@@ -63,6 +66,7 @@
     }
 
     function newPeer(id) {
+        if (window.makeSmartPeer) return window.makeSmartPeer(id);
         const o = signalOpts();
         return o ? new Peer(id, o) : new Peer(id);
     }
@@ -92,6 +96,27 @@
         NET.roster.forEach(r => NET.st[r.id] = { hp: 100, dead: false, kills: 0, vest: 0, helm: 0, last: null });
     }
 
+    function publicStop() { if (publicTimer) { clearTimeout(publicTimer); publicTimer = 0; } if (publicBeat) { clearInterval(publicBeat); publicBeat = 0; } if (publicMqtt) { try { publicMqtt.end(true); } catch (_) {} publicMqtt = null; } }
+    function publicAnnounce() {
+        if (!publicMqtt || NET.role !== 'host' || !NET.on || NET.started) return;
+        try { publicMqtt.publish(PUBLIC_TOPIC, JSON.stringify({ game:'oc0', room:NET.code, name:NET.name, mode:NET.mode, map:NET.map, ts:Date.now() }), { qos:0 }); } catch (_) {}
+    }
+    function publicAdvertise() {
+        if (!window.mqtt || publicMqtt) return;
+        try { publicMqtt = mqtt.connect('wss://broker.hivemq.com:8884/mqtt', {clean:true, keepalive:20, reconnectPeriod:3000}); publicMqtt.on('connect', publicAnnounce); publicBeat=setInterval(publicAnnounce,3000); } catch (_) {}
+    }
+    window.lanPublic = function () {
+        if (NET.busy || NET.peer) return;
+        const name = cleanName($l('lanName').value); lsSet({name}); NET.busy=true; setBusy(true); lanMsg('PROCURANDO UMA SALA PÚBLICA...');
+        if (!window.mqtt) { NET.busy=false; setBusy(false); lanMsg('ROTA PÚBLICA INDISPONÍVEL. TENTE HOSPEDAR A SALA.'); return; }
+        try {
+            publicMqtt = mqtt.connect('wss://broker.hivemq.com:8884/mqtt', {clean:true, keepalive:20, reconnectPeriod:3000});
+            let joined=false; publicMqtt.on('connect',()=>{ publicMqtt.subscribe(PUBLIC_TOPIC); });
+            publicMqtt.on('message',(topic,payload)=>{ if(joined)return; let d; try{d=JSON.parse(payload.toString())}catch(_){return} if(d.game!=='oc0'||!d.room||d.ts<Date.now()-12000)return; joined=true; publicStop(); NET.busy=false; setBusy(false); $l('lanCode').value=d.room; lanJoin(); });
+            publicTimer=setTimeout(()=>{ if(joined)return; publicStop(); NET.busy=false; setBusy(false); lanMsg('NENHUMA SALA ENCONTRADA. CRIANDO UMA SALA PÚBLICA...'); lanCreate(); }, 5200);
+        } catch (_) { publicStop(); NET.busy=false; setBusy(false); lanCreate(); }
+    };
+
     /* ---------------- LOBBY: criação ---------------- */
     window.lanCreate = function () {
         if (NET.busy || NET.peer) return;
@@ -101,6 +126,8 @@
         NET.code = genCode();
         NET.roster = [{ id: 1, name, host: true }];
         NET.map = NET.map || 'mexico';
+        NET.mode = NET.mode || 'br'; NET.loadouts = {}; NET.teams = {}; NET.elapsed = 0; NET.round = 1; NET.scores = {a:0,b:0};
+        publicAdvertise();
         resetRoster();
         NET.busy = true; NET.on = false; NET.started = false;
         lanMsg('CRIANDO SALA...');
@@ -112,7 +139,7 @@
             try { peer = newPeer(PREFIX + NET.code); } catch (e) { setBusy(false); NET.busy = false; lanMsg(peerErr(e)); return; }
             NET.peer = peer;
             peer.on('open', () => {
-                NET.busy = false; setBusy(false); NET.on = true;
+                NET.busy = false; setBusy(false); NET.on = true; publicAdvertise(); publicAnnounce();
                 lanMsg('');
                 showRoom();
             });
@@ -228,6 +255,8 @@
                 break;
             }
             case 'box': if (Number.isInteger(d.i)) broadcast({ t: 'box', i: d.i }); break;
+            case 'plant': hostPlant(String(d.site||''), id); break;
+            case 'config': if (!NET.started) { NET.loadouts[id] = String(d.weapon || 'm4'); NET.teams[id] = d.team === 'b' ? 'b' : 'a'; broadcastLobby(); } break;
             case 'ping': sendTo(conn, { t: 'pong', ts: d.ts }); break;
         }
     }
@@ -251,7 +280,7 @@
     }
 
     function broadcastLobby() {
-        broadcast({ t: 'lobby', players: NET.roster, map: NET.map });
+        broadcast({ t: 'lobby', players: NET.roster, map: NET.map, mode: NET.mode, loadouts: NET.loadouts, teams: NET.teams });
     }
 
     /* ---------------- CLIENTE: mensagens ---------------- */
@@ -259,18 +288,18 @@
         if (!d || typeof d !== 'object') return;
         switch (d.t) {
             case 'welcome':
-                NET.me = d.id; NET.code = d.code; NET.map = d.map; NET.roster = d.players || [];
+                NET.me = d.id; NET.code = d.code; NET.map = d.map; NET.mode = d.mode || 'br'; NET.roster = d.players || [];
                 resetRoster(); NET.on = true; NET.busy = false; setBusy(false);
                 lanMsg(''); showRoom();
                 break;
             case 'lobby':
                 NET.roster = d.players || [];
-                if (d.map) NET.map = d.map;
+                if (d.map) NET.map = d.map; if (d.mode) NET.mode = d.mode; if (d.loadouts) NET.loadouts = d.loadouts; if (d.teams) NET.teams = d.teams;
                 if (NET.me && !NET.roster.some(r => r.id === NET.me)) { NET.me = 0; }
                 uiRoom();
                 break;
             case 'start':
-                lanBegin({ seed: d.seed, map: d.map, players: d.players || NET.roster, me: NET.me });
+                lanBegin({ seed: d.seed, map: d.map, mode: d.mode, loadouts: d.loadouts, teams: d.teams, players: d.players || NET.roster, me: NET.me });
                 break;
             case 'rs':
                 if (Array.isArray(d.a)) d.a.forEach(a => { if (a[0] !== NET.me) applyRemote(a); });
@@ -278,6 +307,7 @@
             case 'hp': applyHp(d); break;
             case 'box': openBoxNet(d.i); break;
             case 'gas': NET.gas = d; break;
+            case 'bomb': NET.bomb = { planted:!!d.planted, site:d.site||'', left:+d.left||40 }; feed(0,0,d.planted?'BOMBA PLANTADA NO PONTO '+String(d.site||'').toUpperCase():'BOMBA RESOLVIDA'); break;
             case 'over':
                 if (Array.isArray(d.scores)) d.scores.forEach(s => { if (NET.st[s[0]]) { NET.st[s[0]].kills = s[1]; NET.st[s[0]].dead = s[2]; } });
                 lanEnd(d.w);
@@ -308,13 +338,13 @@
         if (NET.roster.length < 1) { lanMsg('AGUARDE JOGADORES ENTRAREM.'); return; }
         const seed = (Math.random() * 2147483647) | 0;
         const players = NET.roster.map(r => ({ id: r.id, name: r.name, host: r.host }));
-        broadcast({ t: 'start', seed, map: NET.map, players });
-        lanBegin({ seed, map: NET.map, players, me: 1 });
+        broadcast({ t: 'start', seed, map: NET.map, mode: NET.mode, loadouts: NET.loadouts, teams: NET.teams, players });
+        lanBegin({ seed, map: NET.map, mode: NET.mode, loadouts: NET.loadouts, teams: NET.teams, players, me: 1 });
     };
 
     function lanBegin(msg) {
         NET.active = true; NET.started = true; NET.over = false;
-        NET.seed = msg.seed | 0; NET.map = msg.map || 'mexico';
+        NET.seed = msg.seed | 0; NET.map = msg.map || 'mexico'; NET.mode = msg.mode || NET.mode || 'br'; NET.loadouts = msg.loadouts || NET.loadouts || {}; NET.teams = msg.teams || NET.teams || {}; NET.elapsed = 0; NET.round = 1; NET.scores = {a:0,b:0};
         NET.roster = (msg.players || []).map(p => ({ id: p.id, name: p.name, host: !!p.host }));
         if (msg.me) NET.me = msg.me;
         resetRoster();
@@ -332,6 +362,7 @@
         lanCleanup();
         SEL.map = NET.map;
         M.storyRun = 0;
+        SEL.w[0] = NET.loadouts[NET.me] || SEL.w[0] || 'm4'; SEL.s[0] = 'pist';
 
         R = mulberry32(NET.seed);
         try { launchGame('lanbr'); } finally { R = Math.random; }
@@ -342,20 +373,22 @@
         const sp = lanSpawns(NET.seed, NET.roster.length);
         const me = sp[NET.me - 1] || [0, 0];
         p.pos.set(me[0], 1.9, me[1]);
-        p.y = 37; p.vy = 0; p.airState = 'fall'; p.canopy.visible = false;
+        p.y = NET.mode === 'br' ? 37 : 0; p.vy = 0; p.airState = NET.mode === 'br' ? 'ride' : ''; p.canopy.visible = false;
         p.hp = 100; p.medkits = 1; p.dead = false; p.brEmpty = 1;
         p.yaw = me[2] != null ? me[2] : Math.atan2(me[0], me[1]);
         p.pitch = 0;
         p.body.position.set(me[0], 0, me[1]);
 
-        M.brDropDone = 1;
+        M.brDropDone = NET.mode === 'br' ? 0 : 1;
         M.airDrop = null;
-        gasInit();
+        if (NET.mode === 'br' && typeof startAirDrop === 'function') startAirDrop();
+        if (NET.mode === 'br') gasInit();
+        if (NET.mode === 'bomb') setupBombSites();
 
         NET.roster.forEach(r => { if (r.id !== NET.me) makeRemote(r, sp[r.id - 1] || [0, 0]); });
 
-        $l('mt').textContent = 'BR LAN · SALA ' + NET.code + ' · ' + NET.roster.length + ' JOGADORES';
-        $l('mp').textContent = 'ÚLTIMO VIVO VENCE · ABRA AS CAIXAS COM F';
+        $l('mt').textContent = (MODES[NET.mode] || 'ONLINE') + ' · ' + NET.roster.length + ' JOGADORES';
+        $l('mp').textContent = NET.mode === 'ffa' ? '5 MINUTOS · MAIS ELIMINAÇÕES VENCE' : NET.mode === 'bomb' ? 'TERRORISTAS: PLANTE EM A OU B · ANTI-BOMBA: DEFENDA' : NET.mode === 'zombie' ? 'SOBREVIVA ÀS ONDAS · ABRA AS CAIXAS COM F' : 'ÚLTIMO VIVO VENCE · ABRA AS CAIXAS COM F';
         $l('lanBoardCode').textContent = NET.code;
         try { MUS.set('action'); } catch (e) { }
         updateHud(true);
@@ -365,6 +398,17 @@
             if (pr && pr.catch) pr.catch(() => { });
         } catch (e) { }
     }
+
+    function setupBombSites() {
+        if (!scene) return;
+        const B = M.B || 96;
+        NET.sites = { a: {x:-Math.round(B*.42), z:0}, b: {x:Math.round(B*.42), z:0} };
+        Object.keys(NET.sites).forEach(k=>{ const q=NET.sites[k], g=new THREE.Group(); const m=new THREE.Mesh(new THREE.CylinderGeometry(7,7,.08,32),new THREE.MeshBasicMaterial({color:k==='a'?0x22d3ee:0xf59e0b,transparent:true,opacity:.45})); m.position.set(q.x,.05,q.z); g.add(m); const c=document.createElement('canvas'); c.width=160;c.height=64;const x=c.getContext('2d');x.fillStyle='#fff';x.font='bold 42px monospace';x.textAlign='center';x.fillText('PONTO '+k.toUpperCase(),80,45);const t=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));t.scale.set(5,2,1);t.position.set(q.x,3,q.z);g.add(t);scene.add(g);q.g=g; });
+        NET.bomb = { planted:false, site:'', left:0 };
+    }
+    function validSite(id) { const q=NET.sites&&NET.sites[id]; const p=players[0]; return q&&p&&!p.dead&&Math.hypot(p.pos.x-q.x,p.pos.z-q.z)<7&&!p.airState; }
+    function plantRequest(site) { if(NET.mode!=='bomb'||NET.bomb?.planted||!validSite(site)||NET.teams[NET.me]==='b') return; if(NET.role==='host') hostPlant(site,NET.me); else sendHost({t:'plant',site}); }
+    function hostPlant(site,id) { if(NET.mode!=='bomb'||NET.bomb?.planted||NET.teams[id]==='b') return; const st=NET.st[id], a=st&&st.last; const q=NET.sites&&NET.sites[site]; if(!q||!a||Math.hypot(a[1]-q.x,a[3]-q.z)>9) return; NET.bomb={planted:true,site,left:40}; broadcast({t:'bomb',planted:true,site,left:40}); feed(id,0,'BOMBA PLANTADA NO PONTO '+site.toUpperCase()); }
 
     function openAhead(x, z, yaw) {
         const dx = -Math.sin(yaw), dz = -Math.cos(yaw);
@@ -615,6 +659,13 @@
     window.lanFrame = function (dt) {
         if (!NET.on || !NET.active) return;
         const p = players[0];
+        if (NET.mode === 'bomb' && NET.bomb && NET.bomb.planted) { NET.bomb.left -= dt; if (NET.role === 'host' && NET.bomb.left <= 0) { NET.bomb.planted=false; NET.scores.a=(NET.scores.a||0)+1; broadcast({t:'bomb',planted:false,site:NET.bomb.site,left:0}); if (NET.scores.a>=3) { NET.over=true; lanEnd(NET.me); } } }
+        const f=!!keys.KeyF; if (NET.mode === 'bomb' && f && !NET._f) { const sites=NET.sites||{}; const site=Object.keys(sites).find(k=>validSite(k)); if(site) plantRequest(site); } NET._f=f;
+        NET.elapsed += dt;
+        if (NET.mode === 'br' && p && !p.airState && !M.brDropDone) { M.brDropDone = 1; if (NET.role === 'host') gasInit(); }
+        if (NET.role === 'host' && NET.mode === 'ffa' && NET.elapsed >= 300 && !NET.over) {
+            NET.over = true; const top = NET.roster.slice().sort((a,b)=>(NET.st[b.id]?.kills||0)-(NET.st[a.id]?.kills||0))[0]; const scores = NET.roster.map(r=>[r.id,NET.st[r.id]?.kills||0,0]); broadcast({t:'over',w:top?.id||0,scores}); lanEnd(top?.id||0);
+        }
         if (!p) return;
         const t = now();
         if (NET.menu) { for (const k in keys) keys[k] = false; mouseDown = false; mouseR = false; }
@@ -653,7 +704,7 @@
         const alive = NET.roster.filter(r => NET.st[r.id] && !NET.st[r.id].dead).length;
         if (NET.active && !M.over) {
             const ping = NET.role === 'client' ? (NET.ping ? ' · ' + NET.ping + 'ms' : '') : '';
-            $l('mt').textContent = 'BR LAN · SALA ' + NET.code + ' · ' + alive + '/' + NET.roster.length + ' VIVOS' + ping;
+            $l('mt').textContent = (MODES[NET.mode] || 'ONLINE') + ' · ' + NET.code + ' · ' + alive + '/' + NET.roster.length + (NET.mode==='bomb' && NET.bomb?.planted ? ' · BOMBA '+Math.ceil(NET.bomb.left)+'s' : '') + ping;
         }
         if ($l('lanBoard').style.display === 'block') $l('lanBoardBody').innerHTML = boardHTML();
         if ($l('lanMenuBtn')) $l('lanMenuBtn').style.display = NET.active ? 'block' : 'none';
@@ -770,7 +821,7 @@
     };
 
     window.lanLeave = function (silent) {
-        closePeer();
+        publicStop(); closePeer();
         NET.on = false; NET.active = false; NET.started = false; NET.busy = false;
         NET.roster = []; NET.st = {}; NET.remotes.clear(); NET.me = 0;
         NET.menu = false;
@@ -796,6 +847,7 @@
 
     /* ---------------- TELAS ---------------- */
     function showHome() {
+        publicStop();
         $l('lanHome').style.display = 'block';
         $l('lanRoom').style.display = 'none';
         $l('lanMsg').textContent = '';
@@ -835,6 +887,8 @@
         maps.innerHTML = keysMap.map(k =>
             '<button class="' + (NET.map === k ? 'on' : '') + '" ' + (NET.role !== 'host' ? 'disabled' : '') +
             ' onclick="lanSetMap(\'' + k + '\')">' + (MD[k] || k) + '</button>').join('');
+        const modes = $l('lanModes'); if (modes) modes.innerHTML = Object.keys(MODES).map(k => '<button class="' + (NET.mode===k?'on':'') + '" ' + (NET.role!=='host'?'disabled':'') + ' onclick="lanSetMode(\''+k+'\')">'+MODES[k]+'</button>').join('');
+        const loads = $l('lanLoadouts'); if (loads) loads.innerHTML = ['m4','ak','ump','shot','snip'].map(k => '<button class="' + ((NET.loadouts[NET.me]||'m4')===k?'on':'') + ' onclick="lanSetLoadout(\''+k+'\')">'+(WP[k]?WP[k].n:k.toUpperCase())+'</button>').join('') + (NET.mode==='bomb' ? '<button class="'+(NET.teams[NET.me]==='b'?'on':'')+'" onclick="lanSetTeam(\'b\')">ANTI-BOMBA</button><button class="'+(NET.teams[NET.me]!=='b'?'on':'')+'" onclick="lanSetTeam(\'a\')">TERRORISTA</button>' : '');
         $l('lanRoomCode').textContent = NET.code || '----';
         if (NET.role === 'host') {
             $l('lanWait').innerHTML = 'AGUARDANDO INICIALIZAÇÃO DE JOGO<span class="lanDots"><i>.</i><i>.</i><i>.</i></span><small>PRESSIONE ▶ INICIAR PARTIDA QUANDO TODOS ESTIVEREM NA SALA</small>';
@@ -842,6 +896,10 @@
             $l('lanWait').innerHTML = 'AGUARDANDO INICIALIZAÇÃO DE JOGO<span class="lanDots"><i>.</i><i>.</i><i>.</i></span><small>O HOST INICIA A PARTIDA</small>';
         }
     }
+
+    window.lanSetMode = function (k) { if (NET.role !== 'host' || !MODES[k]) return; NET.mode=k; broadcastLobby(); uiRoom(); };
+    window.lanSetLoadout = function (k) { NET.loadouts[NET.me]=k; if (NET.role==='host') broadcastLobby(); else sendHost({t:'config',weapon:k,team:NET.teams[NET.me]||'a'}); uiRoom(); };
+    window.lanSetTeam = function (k) { NET.teams[NET.me]=k==='b'?'b':'a'; if (NET.role==='host') broadcastLobby(); else sendHost({t:'config',weapon:NET.loadouts[NET.me]||'m4',team:NET.teams[NET.me]}); uiRoom(); };
 
     window.lanSetMap = function (k) {
         if (NET.role !== 'host' || typeof MAPS === 'undefined' || !MAPS[k]) return;

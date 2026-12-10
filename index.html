@@ -151,29 +151,29 @@ button:hover{background:#22c55e;color:#000}
 <button onclick="openSetup('coop')">2. História 2 Players</button>
 <button onclick="openSetup('pvp')">3. 2 Players: Um Contra o Outro</button>
 <button onclick="openSetup('zsolo')">4. Modo Zumbi (Solo)</button>
-<button onclick="openSetup('zcoop')">5. Modo Zumbi (Dupla)</button><button onclick="openLAN()" style="background:#0b2d45;border-color:#38bdf8">6. Modo LAN com internet local</button><div class="lanMenuHint">Contra BR · até 10 jogadores · código de 4 letras</div><button class="mobileLegacyOption" onclick="openAudioSettings()" style="background:#26352d;border-color:#4ade80">🔊 Configuração de áudio</button><button class="mobileLegacyOption" onclick="openTouchSettings()" style="background:#243b34;border-color:#facc15">📱 Controles de celular</button><button class="mobileLegacyOption" onclick="openOpts()" style="background:#333;border-color:#888">⚙ Opções</button><button class="mobileUnifiedOption" onclick="openTouchSettings()" style="background:#243b34;border-color:#facc15">⚙ TODAS AS OPÇÕES</button></div><div id="setup"></div>
+<button onclick="openSetup('zcoop')">5. Modo Zumbi (Dupla)</button><button onclick="openLAN()" style="background:#0b2d45;border-color:#38bdf8">6. ONLINE PÚBLICO · ATÉ 10 JOGADORES</button><div class="lanMenuHint">BR · MATA-MATA · PLANTAR BOMBA · ZUMBI · SEM CÓDIGO</div><button class="mobileLegacyOption" onclick="openAudioSettings()" style="background:#26352d;border-color:#4ade80">🔊 Configuração de áudio</button><button class="mobileLegacyOption" onclick="openTouchSettings()" style="background:#243b34;border-color:#facc15">📱 Controles de celular</button><button class="mobileLegacyOption" onclick="openOpts()" style="background:#333;border-color:#888">⚙ Opções</button><button class="mobileUnifiedOption" onclick="openTouchSettings()" style="background:#243b34;border-color:#facc15">⚙ TODAS AS OPÇÕES</button></div><div id="setup"></div>
 <div id="pad">🎮 Controle Xbox 360: aperte qualquer botão para conectar</div>
 <p style="margin-top:12px;font-size:.8rem;color:#888;max-width:620px">P1: WASD + mouse (clique p/ travar) · H usa curativo · Shift correr · R recarregar · botão esq. atira · Espaço pula · Q troca arma · E pega arma do chão · botão dir. mira · F interagir / lanterna (zumbi) · Esc pausa<br>Controle: analógico esq. move · dir. mira · RT atira · X recarrega · A pula · RB troca arma · B pega arma · LT mira · Y lanterna · Start pausa · LB/L3 corre<br>Tela dividida: P1 teclado/mouse, P2 controle. Em solo o controle também funciona.<br>M abre o mapa completo na História Solo e nos modos Zumbi. No celular: analógico virtual, arraste à direita para mirar e use os botões na tela.</p>
 <p id="err">Não foi possível carregar o Three.js (precisa de internet na primeira vez). Verifique a conexão e recarregue.</p>
 </div>
 <div id="lan" role="dialog" aria-modal="true" aria-labelledby="lanTitle">
-<h1 id="lanTitle">MODO LAN</h1>
-<p class="sub">INTERNET LOCAL · CONTRA BR · ATÉ 10 JOGADORES · CÓDIGO DE 4 LETRAS</p>
+<h1 id="lanTitle">ONLINE PÚBLICO</h1>
+<p class="sub">INTERNET · ATÉ 10 JOGADORES · ENTRE COM UM CLIQUE</p>
 <div id="lanHome">
 <div class="lanField"><label for="lanName">SEU NOME</label><input id="lanName" maxlength="14" value="JOGADOR" autocomplete="off" spellcheck="false"></div>
 <div class="lanGrid">
 <div class="lanCard">
-<h3>CRIAR SALA</h3>
-<p>Você hospeda a partida. Um código de 4 letras é gerado para os outros jogadores entrarem.</p>
-<button id="lanCreateBtn" onclick="lanCreate()">CRIAR SALA</button>
+<h3>JOGAR ONLINE</h3>
+<p>Procura uma sala pública disponível. Se não houver, você hospeda automaticamente. Nenhum código é necessário.</p>
+<button id="lanPublicBtn" onclick="lanPublic()">▶ JOGAR AGORA</button>
 </div>
 <div class="lanCard">
-<h3>ENTRAR EM SALA</h3>
-<p>Digite o código que o host enviou. Até 10 jogadores por sala.</p>
-<input id="lanCode" maxlength="4" placeholder="ABCD" autocomplete="off" spellcheck="false">
-<button id="lanJoinBtn" onclick="lanJoin()">ENTRAR</button>
+<h3>HOSPEDAR</h3>
+<p>Use sua internet para carregar a sala para outros jogadores. O host inicia quando quiser, mesmo sozinho.</p>
+<button id="lanCreateBtn" onclick="lanCreate()">CRIAR SALA PÚBLICA</button>
 </div>
 </div>
+<div id="lanPrivate" style="display:none"><input id="lanCode" maxlength="4" placeholder="ABCD" autocomplete="off" spellcheck="false"><button id="lanJoinBtn" onclick="lanJoin()">ENTRAR POR CÓDIGO</button></div>
 <details id="lanAdv">
 <summary>AVANÇADO · SERVIDOR DE SALAS (JOGAR SEM INTERNET NA REDE LOCAL)</summary>
 <div class="lanAdvGrid">
@@ -190,7 +190,7 @@ button:hover{background:#22c55e;color:#000}
 <div class="lanCodeRow"><span>SALA</span><b id="lanRoomCode">----</b><button class="lanMini" onclick="lanCopy()">COPIAR</button></div>
 <div class="lanRoomGrid">
 <div class="lanCard"><h3>JOGADORES <span id="lanCount">1/10</span></h3><ul id="lanPlayers"></ul></div>
-<div class="lanCard"><h3>MAPA</h3><div id="lanMaps" class="lanMaps"></div><p id="lanMapHint">O HOST ESCOLHE O MAPA.</p></div>
+<div class="lanCard"><h3>MAPA</h3><div id="lanMaps" class="lanMaps"></div><p id="lanMapHint">O HOST ESCOLHE O MAPA.</p><h3>MODO</h3><div id="lanModes" class="lanMaps"></div><p id="lanModeHint">Escolha o tipo de partida.</p><h3>CONFIGURAÇÃO</h3><div id="lanLoadouts" class="lanMaps"></div></div>
 </div>
 <div id="lanWait" class="lanWait"></div>
 <div id="lanHostActions"><button onclick="lanStart()">▶ INICIAR PARTIDA</button></div>
@@ -286,7 +286,7 @@ function startAirDrop(){
  const tr=new THREE.Mesh(new THREE.BoxGeometry(4,.08,.22),bladeMat);tr.position.set(0,5.65,9);g.add(tr);scene.add(g);
  M.airDrop={g,rotor,time:0,duration:14,x0:-72,z0:0,x1:72,z1:0};M.brDropDone=0;M.heliAmbience=1;SFX.loop('helicopter_rotor_loop',.52);
  players.forEach((p,i)=>{p.airState='ride';p.y=37;p.vy=0;p.pos.set(-72+(i?2.1:-2.1),1.9,0);p.canopy.visible=false});
- $('mt').textContent='INSERÇÃO · ESCOLHA ONDE SALTAR';$('mp').textContent='ESPAÇO / A: SALTAR (SALTA SOZINHO EM 10s) · WASD / ANALÓGICO: GUIAR O PARAQUEDAS';$('sub').textContent='A bordo do helicóptero — escolha seu ponto de pouso';$('sub').style.display='block';setTimeout(()=>{if($('sub').textContent.startsWith('A bordo'))$('sub').style.display='none'},4500)
+ $('mt').textContent='INSERÇÃO · ESCOLHA ONDE SALTAR';$('mp').textContent='ESPAÇO / A: SALTAR QUANDO QUISER · WASD / ANALÓGICO: GUIAR O PARAQUEDAS';$('sub').textContent='A bordo do helicóptero — escolha seu ponto de pouso';$('sub').style.display='block';setTimeout(()=>{if($('sub').textContent.startsWith('A bordo'))$('sub').style.display='none'},4500)
 }
 function syncAirWind(){const on=players.some(p=>p.airState==='fall'||p.airState==='glide');if(on&&!M.airWind){M.airWind=1;SFX.loop('air_wind',.23)}else if(!on&&M.airWind){M.airWind=0;SFX.stopLoop('air_wind',.45)}}
 function airDropTick(dt){const d=M.airDrop;if(d){d.time+=dt;const u=Math.min(1,d.time/d.duration),e=u*u*(3-2*u);d.g.position.set(d.x0+(d.x1-d.x0)*e,41+Math.sin(u*Math.PI)*2,d.z0+(d.z1-d.z0)*e);d.g.rotation.y=-Math.PI/2;d.rotor.rotation.y+=dt*42;
@@ -586,7 +586,7 @@ function launchGame(mode){
  if(isBRMode(mode)){players.forEach(p=>{p.brEmpty=1;p.slots=[{k:null,ammo:0,res:0},{k:null,ammo:0,res:0}];p.ammo=0;p.res=0;p.gun.visible=false});picks.forEach(k=>{k.on=0;k.m.visible=false});spawnBRBoxes()}players.forEach(buildHud);applyGfx();if(isBRMode(mode)&&mode!=='lanbr'){if(SEL.map==='secret'){M.brDropDone=1;M.airDrop=null}else startAirDrop()}
  renderer.domElement.addEventListener('click',()=>{if(!matchMedia('(pointer:coarse)').matches)renderer.domElement.requestPointerLock()});try{const _pl=renderer.domElement.requestPointerLock();if(_pl&&_pl.catch)_pl.catch(()=>{})}catch(_e){}
  if(mode==='solo'||mode==='coop'){spawnAlly(-4,M.B-11,0);spawnAlly(4,M.B-12,1);if(M.storyRun){beginStoryChapter(1)}else{startMission(1);VOZ.say('Equipe Alfa, aqui é o Sargento Silva. Entrem na área e eliminem os hostis.','SGT. SILVA',1);setTimeout(()=>VOZ.say('Entendido, sargento. Cobrindo vocês!','CB GOMES',1),5500)}}
- else if(mode==='lanbr'){M.brk=4.2}
+ else if(mode==='lanbr'){M.brk=window.NET&&NET.mode==='zombie'?5:4.2;if(window.NET&&NET.mode==='zombie'){for(let i=0;i<8;i++){const q=spot((R()-.5)*M.B,(R()-.5)*M.B,20);spawnEnemy(q[0],q[1],'zom')}}}
  else if(versus){if(mode==='pvpbr'){$('mt').textContent='BR: ABRA CAIXAS COM F · ÚLTIMO VIVO VENCE';$('mp').textContent='Sem armas: F abre caixas (Y no controle)';VOZ.say('Pegue uma arma nas caixas e sobreviva.','COMANDO',1)}else{$('mt').textContent='VERSUS: PRIMEIRO A 5 ABATES VENCE';VOZ.say('Combate livre autorizado. Eliminem o alvo.','COMANDO',1)}}
  else{M.brk=isZombieBR(mode)?16:4.2;$('mt').textContent=isZombieBR(mode)?'BR ZUMBI · SOBREVIVA E SAQUEIE':'MODO ZUMBI';$('mp').textContent=isZombieBR(mode)?'Abra caixas com F/Y e sobreviva às ondas':'';VOZ.say('Eles estão vindo! Segurem a posição e mirem na cabeça!','SD. REIS',1)}
  last=performance.now();requestAnimationFrame(loop)}
@@ -659,7 +659,7 @@ function missionTick2(m,i){
  else{i.textContent='Vá até a zona amarela';M.ext.rotation.y+=M.dt;if(players.some(p=>!p.dead&&dd(p.pos,M.ext.position)<6)){stopExtractionHelicopter();SFX.play('objective_complete',.9);
   if(d.nx){VOZ.say(d.nx[1],'SGT. SILVA',1);loadMap(d.nx[0]);startMission(m+1)}else{VOZ.say('Missão cumprida, equipe!','SGT. SILVA',1);end('OPERAÇÃO CONCLUÍDA!','Todas as 15 missões foram cumpridas.')}}}}
 function zombieTick(){
- const dropping=players.some(p=>p.airState==='ride'||p.airState==='fall'||p.airState==='glide');$('mp').textContent=dropping?'ESPAÇO / A: SALTAR (SALTA SOZINHO EM 10s) · WASD / ANALÓGICO: ESCOLHER ONDE POUSAR':isZombieBR(M.mode)?'BR ZUMBI · Onda '+M.wave+' | Zumbis: '+enemies.length+' · Caixas: F / Y':'Onda '+M.wave+' | Zumbis: '+enemies.length;if(isZombieBR(M.mode)&&!M.brDropDone)return;
+ const dropping=players.some(p=>p.airState==='ride'||p.airState==='fall'||p.airState==='glide');$('mp').textContent=dropping?'ESPAÇO / A: SALTAR QUANDO QUISER · WASD / ANALÓGICO: ESCOLHER ONDE POUSAR':isZombieBR(M.mode)?'BR ZUMBI · Onda '+M.wave+' | Zumbis: '+enemies.length+' · Caixas: F / Y':'Onda '+M.wave+' | Zumbis: '+enemies.length;if(isZombieBR(M.mode)&&!M.brDropDone)return;
  if(M.brk>0){M.brk-=M.dt;if(M.brk<=0){M.wave++;const n=Math.min(6+M.wave*4,45);$('mt').textContent='ONDA '+M.wave+': SOBREVIVA!';
   for(let i=0;i<n;i++){const a=R()*6.28,q=spot(Math.cos(a)*80,Math.sin(a)*80,14);if(q&&!inBuilding(q[0],q[1],1.8)&&!blocked(q[0],q[1],1.8))spawnEnemy(q[0],q[1],'zom')}
   VOZ.say('Onda '+M.wave+'! Preparem-se!','SD. REIS',1)}}
@@ -706,7 +706,7 @@ function updPlayer(p,dt){
   fire=fire||b(7);rel=rel||b(2);spr=spr||b(4)||b(10);jmp=jmp||b(0);fk=fk||b(3);ek=ek||b(1);qk=qk||b(5);zm=zm||b(6)}
  medk=medk||!!touch.med;if(medk&&!p.medp){if((p.medkits||0)>0&&p.hp<100){p.medkits--;p.hp=Math.min(100,p.hp+45);SFX.play('player_hurt',.2);SFX.play('terminal_access',.45)}}p.medp=medk?1:0;
  if(p.airState==='ride'){
-  p.rideT=(p.rideT||0)+dt;if(jmp||p.rideT>=10){p.rideT=0;p.airState='fall';p.vy=-2;SFX.play('carry_grunt',.35)}
+  p.rideT=(p.rideT||0)+dt;if(jmp){p.rideT=0;p.airState='fall';p.vy=-2;SFX.play('carry_grunt',.35)}
   else{p.cam.rotation.set(p.pitch,p.yaw,0);p.cam.position.y=1.9+p.y;p.body.position.set(p.pos.x,p.y,p.pos.z);p.body.rotation.y=p.yaw+Math.PI;p.h.pk.style.display='none';return}
  }
  if(p.airState==='fall'||p.airState==='glide'){
@@ -826,7 +826,7 @@ function loop(now,id=LID){
  PADS=[...(navigator.getGamepads?navigator.getGamepads():[])].filter(g=>g&&g.connected);
  airDropTick(dt);players.forEach(p=>updPlayer(p,dt));if(window.lanFrame)lanFrame(dt);mdx=mdy=0;WHL=0;
  enemies.slice().forEach(e=>updEnemy(e,dt));allies.slice().forEach(a=>updAlly(a,dt));
- if(M.mode==='solo'||M.mode==='coop')missionTick();else if(M.mode[0]==='z'){zombieTick();if(isZombieBR(M.mode))gasTick(dt)}else if(M.mode==='pvpbr')gasTick(dt);else if(M.mode==='lanbr'&&window.lanGas)lanGas(dt);
+ if(M.mode==='solo'||M.mode==='coop')missionTick();else if(M.mode[0]==='z'){zombieTick();if(isZombieBR(M.mode))gasTick(dt)}else if(M.mode==='pvpbr')gasTick(dt);else if(M.mode==='lanbr'&&window.NET&&NET.mode==='zombie'){zombieTick()}else if(M.mode==='lanbr'&&window.lanGas)lanGas(dt);
  if(EMB){const a=EMB.geometry.attributes.position.array;for(let i=0;i<a.length;i+=3){a[i+1]+=dt*(.8+(i%7)*.15);a[i]+=dt*(1.2+Math.sin(M.t+i)*.6);if(a[i+1]>14)a[i+1]=0;if(a[i]>M.B)a[i]=-M.B}EMB.geometry.attributes.position.needsUpdate=true}
  wpns.forEach(w=>{w.m.rotation.y+=dt*.18;w.m.position.y=w.ph+Math.sin(M.t*2+w.x)*.035});
  players.forEach(p=>{const b=!p.dead?M.brBoxes.find(q=>!q.open&&dd(p.pos,q)<3.4&&Math.abs(p.y-(q.y||0))<2.5):null,w=!b?wpns.find(w=>dd(p.pos,w)<2.2&&Math.abs(p.y-w.ph)<1.6):null;p.near=w||null;p.brNear=b||null;p.h.pk.style.display=b||w?'block':'none';if(b)p.h.pk.textContent=(p.kb?'F':'Y')+': abrir '+LOOT[b.type].label+(b.k?' · '+WP[b.k].n:'');else if(w)p.h.pk.textContent=(p.kb?'E':'B')+': pegar arma · '+WP[w.k].n});
@@ -1133,6 +1133,8 @@ function csTick(now){CS.raf=requestAnimationFrame(csTick);if($('cin').style.disp
 
 </script>
 <script src="peerjs.min.js"></script>
+<script src="mqtt.min.js"></script>
+<script src="peerFallback.js"></script>
 <script src="lan.js"></script>
 </body></html>
 
