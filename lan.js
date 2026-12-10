@@ -13,7 +13,7 @@
     const PC = ['#22c55e', '#38bdf8', '#f59e0b', '#ec4899', '#a855f7', '#14b8a6', '#f43f5e', '#eab308', '#06b6d4', '#f97316'];
     const PUBLIC_TOPIC = 'oc0fim/public/v1';
     const MODES = { br: 'BR · salto individual', ffa: 'MATA-MATA · 5 MIN', bomb: 'PLANTAR BOMBA · 3 ROUNDS', zombie: 'ZUMBI ONLINE' };
-    let publicMqtt = null, publicTimer = 0, publicBeat = 0;
+    let publicMqtt = null, publicTimer = 0, publicBeat = 0, publicSeekId = '', publicSeekers = new Set();
 
     const NET = window.NET = {
         on: false,          // conectado a uma sala
@@ -96,7 +96,7 @@
         NET.roster.forEach(r => NET.st[r.id] = { hp: 100, dead: false, kills: 0, vest: 0, helm: 0, last: null });
     }
 
-    function publicStop() { if (publicTimer) { clearTimeout(publicTimer); publicTimer = 0; } if (publicBeat) { clearInterval(publicBeat); publicBeat = 0; } if (publicMqtt) { try { publicMqtt.end(true); } catch (_) {} publicMqtt = null; } }
+    function publicStop() { if (publicTimer) { clearTimeout(publicTimer); publicTimer = 0; } if (publicBeat) { clearInterval(publicBeat); publicBeat = 0; } publicSeekId = ''; publicSeekers = new Set(); if (publicMqtt) { try { publicMqtt.end(true); } catch (_) {} publicMqtt = null; } }
     function publicAnnounce() {
         if (!publicMqtt || NET.role !== 'host' || !NET.on || NET.started) return;
         try { publicMqtt.publish(PUBLIC_TOPIC, JSON.stringify({ game:'oc0', room:NET.code, name:NET.name, mode:NET.mode, map:NET.map, ts:Date.now() }), { qos:0 }); } catch (_) {}
@@ -110,10 +110,29 @@
         const name = cleanName($l('lanName').value); lsSet({name}); NET.busy=true; setBusy(true); lanMsg('PROCURANDO UMA SALA PÚBLICA...');
         if (!window.mqtt) { NET.busy=false; setBusy(false); lanMsg('ROTA PÚBLICA INDISPONÍVEL. TENTE HOSPEDAR A SALA.'); return; }
         try {
+            publicSeekId = Math.random().toString(36).slice(2) + Date.now().toString(36);
+            publicSeekers = new Set([publicSeekId]);
             publicMqtt = mqtt.connect('wss://broker.hivemq.com:8884/mqtt', {clean:true, keepalive:20, reconnectPeriod:3000});
-            let joined=false; publicMqtt.on('connect',()=>{ publicMqtt.subscribe(PUBLIC_TOPIC); });
-            publicMqtt.on('message',(topic,payload)=>{ if(joined)return; let d; try{d=JSON.parse(payload.toString())}catch(_){return} if(d.game!=='oc0'||!d.room||d.ts<Date.now()-12000)return; joined=true; publicStop(); NET.busy=false; setBusy(false); $l('lanCode').value=d.room; lanJoin(); });
-            publicTimer=setTimeout(()=>{ if(joined)return; publicStop(); NET.busy=false; setBusy(false); lanMsg('NENHUMA SALA ENCONTRADA. CRIANDO UMA SALA PÚBLICA...'); lanCreate(); }, 5200);
+            let joined=false;
+            publicMqtt.on('connect',()=>{
+                publicMqtt.subscribe(PUBLIC_TOPIC);
+                try { publicMqtt.publish(PUBLIC_TOPIC, JSON.stringify({game:'oc0', type:'seek', id:publicSeekId, ts:Date.now()}), {qos:0}); } catch (_) {}
+            });
+            publicMqtt.on('message',(topic,payload)=>{
+                if(joined)return;
+                let d; try{d=JSON.parse(payload.toString())}catch(_){return}
+                if(d.game!=='oc0'||!d.ts||d.ts<Date.now()-12000)return;
+                if(d.type==='seek' && d.id){ publicSeekers.add(String(d.id)); return; }
+                if(!d.room)return;
+                joined=true; publicStop(); NET.busy=false; setBusy(false); $l('lanCode').value=d.room; lanJoin();
+            });
+            const elect = () => {
+                if(joined)return;
+                const leader=[...publicSeekers].sort()[0];
+                if(leader===publicSeekId || !leader){ publicStop(); NET.busy=false; setBusy(false); lanMsg('NENHUMA SALA ENCONTRADA. CRIANDO UMA SALA PÚBLICA...'); lanCreate(); }
+                else { publicTimer=setTimeout(()=>{ if(!joined){ publicStop(); NET.busy=false; setBusy(false); lanMsg('A SALA PÚBLICA NÃO RESPONDEU. CRIANDO UMA NOVA...'); lanCreate(); } }, 8000); }
+            };
+            publicTimer=setTimeout(elect, 5200);
         } catch (_) { publicStop(); NET.busy=false; setBusy(false); lanCreate(); }
     };
 
